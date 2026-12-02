@@ -1,0 +1,79 @@
+name: btl_web_k235480106104
+
+services:
+  # ---------- Web server / Reverse proxy ----------
+  nginx:
+    image: nginx:stable
+    container_name: nginx_k235480106104
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./sites:/usr/share/nginx/sites:ro
+    depends_on:
+      - nodered
+    networks:
+      - btl_net
+
+  # ---------- Backend API ----------
+  nodered:
+    image: nodered/node-red:latest
+    container_name: nodered_k235480106104
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    ports:
+      - "1880:1880"
+    volumes:
+      - ./nodered/data:/data
+    networks:
+      - btl_net
+
+  # ---------- Cơ sở dữ liệu ----------
+  mariadb:
+    image: mariadb:11
+    container_name: mariadb_k235480106104
+    restart: unless-stopped
+    environment:
+      - MARIADB_ROOT_PASSWORD=Root@K235480106104
+      - MARIADB_DATABASE=btl_web
+      - MARIADB_USER=luuminhtri
+      - MARIADB_PASSWORD=Tri@K235480106104
+      - TZ=Asia/Ho_Chi_Minh
+    volumes:
+      - ./mariadb/data:/var/lib/mysql
+    networks:
+      - btl_net
+
+  # ---------- Quản trị CSDL ----------
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: phpmyadmin_k235480106104
+    restart: unless-stopped
+    environment:
+      - PMA_HOST=mariadb
+      - PMA_PORT=3306
+    ports:
+      - "8081:80"
+    depends_on:
+      - mariadb
+    networks:
+      - btl_net
+
+  # ---------- Cloudflare Tunnel ----------
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_k235480106104
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=eyJhIjoiOTg4MTkxYTdiYjQxNWRmOTVlMDlhNzAzMzMyNTRlNzciLCJ0IjoiZDgxMmViNGItY2Y4NC00ODM2LTkwYWQtM2IwNWEwOGM5MmIwIiwicyI6Ik5qazROamhrTnprdE1UWmtOeTAwWmpFeExUaG1NR0V0TUdSalltUXlORGxtTURRMiJ9
+    depends_on:
+      - nginx
+    networks:
+      - btl_net
+
+networks:
+  btl_net:
+    driver: bridge

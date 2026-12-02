@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Website 2 + API - Lưu Minh Trí - K235480106104</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f1f5f9; color: #0f172a; }
+    header { background: linear-gradient(90deg, #1e3a8a, #2563eb); color: #fff; padding: 24px 16px; text-align: center; }
+    header h1 { margin: 0 0 6px; font-size: 24px; }
+    .info { display: inline-block; text-align: left; margin-top: 10px; background: rgba(255,255,255,.15); padding: 10px 18px; border-radius: 10px; line-height: 1.7; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    .panel { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.08); margin-bottom: 20px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    label { display: flex; flex-direction: column; font-size: 14px; gap: 4px; }
+    input, select, button { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; }
+    button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+    .stat { flex: 1; min-width: 150px; background: #eff6ff; border-radius: 10px; padding: 12px; text-align: center; }
+    .stat b { display: block; font-size: 22px; color: #1d4ed8; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f8fafc; }
+    .bar-wrap { background: #e2e8f0; border-radius: 6px; height: 14px; overflow: hidden; }
+    .bar { background: #22c55e; height: 100%; }
+    #status { margin: 8px 0; font-weight: 600; }
+    .err { color: #dc2626; }
+    .ok { color: #16a34a; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 10px; overflow-x: auto; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WEBSITE 2 - TÍCH HỢP RESTful API (NODE-RED)</h1>
+    <div class="info">
+      Họ và tên: <b>Lưu Minh Trí</b><br>
+      Mã sinh viên: <b>K235480106104</b><br>
+      Lớp: <b>K59.KTP</b><br>
+      Học phần: <b>Lập trình Web</b>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h3>Bộ lọc dữ liệu (gọi API /api/dssv)</h3>
+      <div class="controls">
+        <label>Sắp xếp
+          <select id="sort">
+            <option value="desc">Tiền giảm dần</option>
+            <option value="asc">Tiền tăng dần</option>
+          </select>
+        </label>
+        <label>Tiền tối thiểu
+          <input type="number" id="min" value="0" min="0">
+        </label>
+        <label>Tìm theo tên
+          <input type="text" id="q" placeholder="Nhập tên...">
+        </label>
+        <button id="btnLoad">Tải dữ liệu</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="status"></div>
+      <div class="stats">
+        <div class="stat">Số sinh viên<b id="sCount">0</b></div>
+        <div class="stat">Tổng tiền<b id="sTong">0</b></div>
+        <div class="stat">Trung bình<b id="sTB">0</b></div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Hạng</th><th>Họ tên</th><th>Số tiền</th><th style="width:30%">Biểu đồ</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h3>JSON thô nhận từ API</h3>
+      <pre id="raw">Chưa có dữ liệu</pre>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = "/api/dssv"; // đường dẫn tương đối -> cùng origin, không bị CORS / Mixed Content
+
+    const el = id => document.getElementById(id);
+
+    function td(text) {
+      const cell = document.createElement("td");
+      cell.textContent = text; // dùng textContent để tránh chèn mã độc (XSS)
+      return cell;
+    }
+
+    function setStatus(text, ok) {
+      const s = el("status");
+      s.textContent = text;
+      s.className = ok ? "ok" : "err";
+    }
+
+    async function loadData() {
+      const params = new URLSearchParams({
+        sort: el("sort").value,
+        min: el("min").value || 0,
+        q: el("q").value
+      });
+
+      setStatus("Đang tải dữ liệu...", true);
+
+      try {
+        const res = await fetch(`${API_URL}?${params.toString()}`);
+        const data = await res.json();
+        el("raw").textContent = JSON.stringify(data, null, 2);
+
+        if (!data.ok) {
+          setStatus("Lỗi từ API: " + data.msg, false);
+          el("tbody").replaceChildren();
+          return;
+        }
+
+        setStatus("API trả về: " + data.msg, true);
+        el("sCount").textContent = data.dssv.length;
+        el("sTong").textContent = data.tong;
+        el("sTB").textContent = data.trungbinh;
+
+        const max = Math.max(...data.dssv.map(sv => sv.money), 1);
+        const tbody = el("tbody");
+        tbody.replaceChildren();
+
+        data.dssv.forEach(sv => {
+          const tr = document.createElement("tr");
+          tr.append(td(sv.hang), td(sv.name), td(sv.money));
+
+          const barCell = document.createElement("td");
+          const wrap = document.createElement("div");
+          wrap.className = "bar-wrap";
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          bar.style.width = (sv.money / max * 100) + "%";
+          wrap.appendChild(bar);
+          barCell.appendChild(wrap);
+          tr.appendChild(barCell);
+
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        setStatus("Không gọi được API: " + err.message, false);
+      }
+    }
+
+    el("btnLoad").addEventListener("click", loadData);
+    loadData(); // tự động tải khi mở trang
+  </script>
+</body>
+</html>
